@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lean-verify:
+    name: Verify Lean 4.36.0 proofs
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lean
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install elan and pinned Lean toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$(tr -d '\r\n' < lean-toolchain)"
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain "${TOOLCHAIN}"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build GpuSuballocVerify library
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version
+          lake build
+
+      - name: Audit constructive axioms (0 sorryAx, 0 Classical.choice)
+        shell: bash
+        run: |
+          set -euo pipefail
+          AXIOMS_OUT="$(lake env lean GpuSuballocVerify/AxiomCheck.lean 2>&1)"
+          printf '%s\n' "${AXIOMS_OUT}"
+          if printf '%s\n' "${AXIOMS_OUT}" | grep -Eq 'sorryAx|Classical\.choice|Lean\.ofReduceBool|Lean\.trustCompiler'; then
+            echo "Forbidden axiom detected in AxiomCheck output."
+            exit 1
+          fi
+          if printf '%s\n' "${AXIOMS_OUT}" | grep -Eq '(^|: )error:'; then
+            echo "Lean reported an error while auditing AxiomCheck.lean."
+            exit 1
+          fi
+          THEOREM_COUNT="$(printf '%s\n' "${AXIOMS_OUT}" | grep -Ec "^'GpuSuballocVerify\." || true)"
+          echo "Verified ${THEOREM_COUNT} constructive GpuSuballocVerify theorems with 0 sorryAx and 0 Classical.choice."
+          if [ "${THEOREM_COUNT}" -ne 57 ]; then
+            echo "Expected 57 theorem axiom reports, got ${THEOREM_COUNT}."
+            exit 1
+          fi
+
+  rust-harness:
+    name: Verify zero-unsafe Rust harness
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust-harness
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check formatting
+        shell: bash
+        run: cargo fmt --check
+
+      - name: Run Clippy with -D warnings
+        shell: bash
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run unit tests and 12,000-op stress campaign
+        shell: bash
+        run: |
+          cargo test
+          cargo run

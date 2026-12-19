@@ -1,0 +1,6 @@
+name = "GpuSuballocVerify"
+version = "0.1.0"
+defaultTargets = ["GpuSuballocVerify"]
+
+[[lean_lib]]
+name = "GpuSuballocVerify"
