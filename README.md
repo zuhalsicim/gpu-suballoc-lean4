@@ -2,6 +2,14 @@
 
 Constructive Lean 4.36.0 proofs and a zero-unsafe Rust reference implementation for a free-list GPU memory sub-allocator with Vulkan `bufferImageGranularity` hazard avoidance.
 
+## Quickstart
+
+```bash
+cd lean && lake build
+lake env lean GpuSuballocVerify/AxiomCheck.lean
+cd ../rust-harness && cargo test
+```
+
 ## Upstream Alignment
 
 The formal model and Rust reference sub-allocator are aligned with [`Traverse-Research/gpu-allocator`](https://github.com/Traverse-Research/gpu-allocator). The following upstream files were inspected to match real Vulkan and DirectX 12 sub-allocation rules:
@@ -53,6 +61,11 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 cargo run
 ```
+
+## Scope and Limits
+
+- Models a single-block sorted free-list sub-allocator with power-of-two alignments and Vulkan `bufferImageGranularity` page separation between linear (`buffer`) and non-linear (`optimalImage`) resources.
+- Multi-block pool growth, dedicated device allocations (`VkMemoryDedicatedAllocateInfo`), defragmentation, and driver-level `vkAllocateMemory` calls remain outside this formal model.
 
 ## License
 
