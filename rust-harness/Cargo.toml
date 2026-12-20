@@ -1,6 +1,6 @@
 [package]
 name = "gpu-suballoc-harness"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
 description = "Zero-unsafe reference GPU free-list sub-allocator and 12,000-op stress harness matching GpuSuballocVerify Lean 4 proofs."
